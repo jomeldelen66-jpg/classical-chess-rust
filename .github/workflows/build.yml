@@ -28,18 +28,15 @@ jobs:
         run: |
           NDK_HOME=$(ls -d ${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/* 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$NDK_HOME" ]; then
-            echo "NDK not found, installing..."
             yes | ${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125"
             NDK_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/26.1.10909125"
           fi
-          echo "Using NDK: $NDK_HOME"
           export PATH="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android21-clang
           rustc --target aarch64-linux-android -C linker=aarch64-linux-android21-clang -O main.rs -o libmyengine.so
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cp libmyengine.so app/src/main/jniLibs/arm64-v8a/libmyengine.so
 
-      - name: Create minimal Android OEX project files
+      - name: Create OEX-compliant Android project
         run: |
           mkdir -p app/src/main/res/xml app/src/main/java/com/you/classicalchessrust
 
@@ -70,8 +67,8 @@ jobs:
                   applicationId 'com.you.classicalchessrust'
                   minSdk 21
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '1.1'
               }
               packaging {
                   jniLibs { useLegacyPackaging = true }
@@ -84,29 +81,46 @@ jobs:
               <application
                   android:label="ClassicalChessRust"
                   android:extractNativeLibs="true">
+
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
                       <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                      <intent-filter>
                           <action android:name="intent.chess.provider.ENGINE" />
                       </intent-filter>
+                      <meta-data
+                          android:name="chess.provider.engine.authority"
+                          android:value="com.you.classicalchessrust.provider" />
+                      <meta-data
+                          android:name="chess.provider.engine.name"
+                          android:value="ClassicalChessRust" />
                   </activity>
-                  <meta-data
-                      android:name="chess.provider.engine.authority"
-                      android:value="com.you.classicalchessrust.provider" />
+
+                  <provider
+                      android:name=".EngineProvider"
+                      android:authorities="com.you.classicalchessrust.provider"
+                      android:exported="true">
+                      <meta-data
+                          android:name="chess.provider.engine.list"
+                          android:resource="@xml/engines" />
+                  </provider>
               </application>
           </manifest>
           XML
 
           cat << 'XML' > app/src/main/res/xml/engines.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <engines>
+          <enginelist>
               <engine
                   name="ClassicalChessRust"
                   filename="libmyengine.so"
-                  protocol="uci"
-                  target="arm64-v8a" />
-          </engines>
+                  target="arm64-v8a"
+                  protocol="uci" />
+          </enginelist>
           XML
 
           cat << 'JAVA' > app/src/main/java/com/you/classicalchessrust/MainActivity.java
@@ -120,10 +134,49 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   TextView tv = new TextView(this);
-                  tv.setText("ClassicalChessRust OEX Engine is installed.\nOpen Chessis or DroidFish to use it!");
+                  tv.setText("ClassicalChessRust OEX Engine v1.1\n\nInstalled and ready for Chessis / DroidFish!");
                   tv.setPadding(48, 96, 48, 48);
                   setContentView(tv);
               }
+          }
+          JAVA
+
+          cat << 'JAVA' > app/src/main/java/com/you/classicalchessrust/EngineProvider.java
+          package com.you.classicalchessrust;
+
+          import android.content.ContentProvider;
+          import android.content.ContentValues;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.ParcelFileDescriptor;
+          import java.io.File;
+          import java.io.FileNotFoundException;
+
+          public class EngineProvider extends ContentProvider {
+              @Override
+              public boolean onCreate() {
+                  return true;
+              }
+
+              @Override
+              public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+                  String name = uri.getLastPathSegment();
+                  if (name == null || !name.equals("libmyengine.so")) {
+                      throw new FileNotFoundException("Engine not found: " + name);
+                  }
+                  File nativeDir = new File(getContext().getApplicationInfo().nativeLibraryDir);
+                  File engineFile = new File(nativeDir, "libmyengine.so");
+                  if (!engineFile.exists()) {
+                      throw new FileNotFoundException("Binary missing at: " + engineFile.getAbsolutePath());
+                  }
+                  return ParcelFileDescriptor.open(engineFile, ParcelFileDescriptor.MODE_READ_ONLY);
+              }
+
+              @Override public Cursor query(Uri u, String[] p, String s, String[] sa, String so) { return null; }
+              @Override public String getType(Uri uri) { return "application/octet-stream"; }
+              @Override public Uri insert(Uri uri, ContentValues values) { return null; }
+              @Override public int delete(Uri uri, String s, String[] sa) { return 0; }
+              @Override public int update(Uri uri, ContentValues v, String s, String[] sa) { return 0; }
           }
           JAVA
 
