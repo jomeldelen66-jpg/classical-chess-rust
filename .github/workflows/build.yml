@@ -35,7 +35,7 @@ jobs:
           echo "Using NDK: $NDK_HOME"
           export PATH="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android21-clang
-          rustc --target aarch64-linux-android -O main.rs -o libmyengine.so
+          rustc --target aarch64-linux-android -C linker=aarch64-linux-android21-clang -O main.rs -o libmyengine.so
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cp libmyengine.so app/src/main/jniLibs/arm64-v8a/libmyengine.so
 
