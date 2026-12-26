@@ -19,21 +19,20 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Rust & Android target
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
 
       - name: Cross-compile Rust engine (arm64-v8a)
-        env:
-          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/26.1.10909125
         run: |
-          if [ ! -d "$NDK_HOME" ]; then
-            yes | sdkmanager "ndk;26.1.10909125"
+          NDK_HOME=$(ls -d ${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/* 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$NDK_HOME" ]; then
+            echo "NDK not found, installing..."
+            yes | ${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125"
+            NDK_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/26.1.10909125"
           fi
+          echo "Using NDK: $NDK_HOME"
           export PATH="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android21-clang
           rustc --target aarch64-linux-android -O main.rs -o libmyengine.so
