@@ -36,7 +36,7 @@ jobs:
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cp libmyengine.so app/src/main/jniLibs/arm64-v8a/libmyengine.so
 
-      - name: Create official OEX-compliant Android project
+      - name: Create Chessis-compatible OEX project
         run: |
           mkdir -p app/src/main/res/xml app/src/main/java/com/you/classicalchessrust
 
@@ -67,8 +67,8 @@ jobs:
                   applicationId 'com.you.classicalchessrust'
                   minSdk 21
                   targetSdk 28
-                  versionCode 3
-                  versionName '1.2'
+                  versionCode 4
+                  versionName '1.3'
               }
               packaging {
                   jniLibs { useLegacyPackaging = true }
@@ -92,31 +92,25 @@ jobs:
                       <intent-filter>
                           <action android:name="intent.chess.provider.ENGINE" />
                       </intent-filter>
+                      <meta-data
+                          android:name="chess.provider.engine.authority"
+                          android:value="com.you.classicalchessrust.provider" />
                   </activity>
 
                   <provider
                       android:name=".EngineProvider"
                       android:authorities="com.you.classicalchessrust.provider"
                       android:exported="true">
-                      <intent-filter>
-                          <action android:name="intent.chess.provider.ENGINE" />
-                      </intent-filter>
                       <meta-data
-                          android:name="chess.provider.engine.list"
-                          android:resource="@xml/engines" />
+                          android:name="chess.provider.engine.authority"
+                          android:value="com.you.classicalchessrust.provider" />
                   </provider>
 
-                  <meta-data
-                      android:name="chess.provider.engine.authority"
-                      android:value="com.you.classicalchessrust.provider" />
-                  <meta-data
-                      android:name="chess.provider.engine.name"
-                      android:value="ClassicalChessRust" />
               </application>
           </manifest>
           XML
 
-          cat << 'XML' > app/src/main/res/xml/engines.xml
+          cat << 'XML' > app/src/main/res/xml/enginelist.xml
           <?xml version="1.0" encoding="utf-8"?>
           <enginelist>
               <engine
@@ -138,7 +132,7 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   TextView tv = new TextView(this);
-                  tv.setText("ClassicalChessRust OEX Engine v1.2\n\nReady for Chessis / DroidFish!");
+                  tv.setText("ClassicalChessRust OEX Engine v1.3\n\nReady for Chessis!");
                   tv.setPadding(48, 96, 48, 48);
                   setContentView(tv);
               }
@@ -157,10 +151,7 @@ jobs:
           import java.io.FileNotFoundException;
 
           public class EngineProvider extends ContentProvider {
-              @Override
-              public boolean onCreate() {
-                  return true;
-              }
+              @Override public boolean onCreate() { return true; }
 
               @Override
               public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
@@ -168,10 +159,9 @@ jobs:
                   if (name == null || !name.equals("libmyengine.so")) {
                       throw new FileNotFoundException("Engine not found: " + name);
                   }
-                  File nativeDir = new File(getContext().getApplicationInfo().nativeLibraryDir);
-                  File engineFile = new File(nativeDir, "libmyengine.so");
+                  File engineFile = new File(getContext().getApplicationInfo().nativeLibraryDir, "libmyengine.so");
                   if (!engineFile.exists()) {
-                      throw new FileNotFoundException("Binary missing at: " + engineFile.getAbsolutePath());
+                      throw new FileNotFoundException("Binary missing: " + engineFile.getAbsolutePath());
                   }
                   return ParcelFileDescriptor.open(engineFile, ParcelFileDescriptor.MODE_READ_ONLY);
               }
