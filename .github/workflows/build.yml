@@ -36,7 +36,7 @@ jobs:
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cp libmyengine.so app/src/main/jniLibs/arm64-v8a/libmyengine.so
 
-      - name: Create OEX-compliant Android project
+      - name: Create official OEX-compliant Android project
         run: |
           mkdir -p app/src/main/res/xml app/src/main/java/com/you/classicalchessrust
 
@@ -66,9 +66,9 @@ jobs:
               defaultConfig {
                   applicationId 'com.you.classicalchessrust'
                   minSdk 21
-                  targetSdk 34
-                  versionCode 2
-                  versionName '1.1'
+                  targetSdk 28
+                  versionCode 3
+                  versionName '1.2'
               }
               packaging {
                   jniLibs { useLegacyPackaging = true }
@@ -92,22 +92,26 @@ jobs:
                       <intent-filter>
                           <action android:name="intent.chess.provider.ENGINE" />
                       </intent-filter>
-                      <meta-data
-                          android:name="chess.provider.engine.authority"
-                          android:value="com.you.classicalchessrust.provider" />
-                      <meta-data
-                          android:name="chess.provider.engine.name"
-                          android:value="ClassicalChessRust" />
                   </activity>
 
                   <provider
                       android:name=".EngineProvider"
                       android:authorities="com.you.classicalchessrust.provider"
                       android:exported="true">
+                      <intent-filter>
+                          <action android:name="intent.chess.provider.ENGINE" />
+                      </intent-filter>
                       <meta-data
                           android:name="chess.provider.engine.list"
                           android:resource="@xml/engines" />
                   </provider>
+
+                  <meta-data
+                      android:name="chess.provider.engine.authority"
+                      android:value="com.you.classicalchessrust.provider" />
+                  <meta-data
+                      android:name="chess.provider.engine.name"
+                      android:value="ClassicalChessRust" />
               </application>
           </manifest>
           XML
@@ -134,7 +138,7 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   TextView tv = new TextView(this);
-                  tv.setText("ClassicalChessRust OEX Engine v1.1\n\nInstalled and ready for Chessis / DroidFish!");
+                  tv.setText("ClassicalChessRust OEX Engine v1.2\n\nReady for Chessis / DroidFish!");
                   tv.setPadding(48, 96, 48, 48);
                   setContentView(tv);
               }
